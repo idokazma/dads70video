@@ -32,11 +32,12 @@ const orderBlock = text.split(/New order[^\n]*\n/)[1];
 if (orderBlock) {
   order = [];
   for (const line of orderBlock.split("\n")) {
-    const m = line.match(/^(.+?):\s*([\d,\s]*)$/);
+    const m = line.match(/^([^:]+):\s*(.*)$/); // "Chapter: 1, 2, +album/x.jpg"
     if (!m) continue;
     const title = m[1].trim();
     if (!subs.has(title)) throw new Error(`Unknown chapter "${title}"`);
-    order.push({ title, ids: m[2].split(",").map((x) => x.trim()).filter(Boolean).map(Number) });
+    // "+album/x.jpg" = a photo added from the unused pool; plain numbers = existing photos
+    order.push({ title, ids: m[2].split(",").map((x) => x.trim()).filter(Boolean).map((x) => (x.startsWith("+") ? x.slice(1) : Number(x))) });
   }
 } else {
   // removals only: keep current structure
@@ -49,7 +50,12 @@ if (orderBlock) {
   for (const c of order) c.ids = c.ids.filter((i) => !removed.has(i));
 }
 
-const placed = order.flatMap((c) => c.ids);
+const known = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, "src/photos.json"), "utf8")).map((p) => p.original));
+const inStory = new Set(byNum.values());
+const addedPaths = order.flatMap((c) => c.ids).filter((x) => typeof x === "string");
+const badAdd = addedPaths.filter((x) => !known.has(x) || inStory.has(x));
+if (badAdd.length) throw new Error(`Added photos not found, or already in the video: ${badAdd.join(", ")}`);
+const placed = order.flatMap((c) => c.ids).filter((x) => typeof x === "number");
 const dup = placed.filter((x, i) => placed.indexOf(x) !== i);
 if (dup.length) throw new Error(`Placed twice: ${dup.join(", ")}`);
 const bad = placed.filter((i) => !byNum.has(i) || removed.has(i));
@@ -57,7 +63,7 @@ if (bad.length) throw new Error(`Unknown or removed numbers in order: ${bad.join
 const missing = [...byNum.keys()].filter((i) => !removed.has(i) && !placed.includes(i));
 if (missing.length) throw new Error(`Not placed and not removed: ${missing.join(", ")}`);
 
-const out = order.flatMap((c) => [{ chapter: c.title, sub: subs.get(c.title) }, ...c.ids.map((i) => (isNew.has(byNum.get(i)) ? { photo: byNum.get(i), new: true } : { photo: byNum.get(i) }))]);
+const out = order.flatMap((c) => [{ chapter: c.title, sub: subs.get(c.title) }, ...c.ids.map((i) => (typeof i === "string" ? { photo: i, new: true } : isNew.has(byNum.get(i)) ? { photo: byNum.get(i), new: true } : { photo: byNum.get(i) }))]);
 fs.writeFileSync(STORY, JSON.stringify(out, null, 1) + "\n");
-console.log(`Removed ${removed.size}; now ${placed.length} photos in ${order.length} chapters:`);
+console.log(`Removed ${removed.size}, added ${addedPaths.length}; now ${placed.length + addedPaths.length} photos in ${order.length} chapters:`);
 for (const c of order) console.log(`  ${c.title}: ${c.ids.length}`);
