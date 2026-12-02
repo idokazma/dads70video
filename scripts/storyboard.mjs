@@ -56,6 +56,26 @@ for (const s of story) {
   });
 }
 segs.push({ kind: "title", title: C.outroTitle, sub: C.outroSubtitle, dur: C.outro, key: "outro" });
+// Match the video's music-fitted pacing (same rule as photoFrames() in src/Birthday.tsx).
+{
+  const mf = cfgSrc.match(/musicFit:\s*\{([^}]*)\}/);
+  const num = (k) => mf && +(mf[1].match(new RegExp(k + ":\\s*([\\d.]+)")) || [])[1];
+  const al = mf && (mf[1].match(/alignChapter:\s*"([^"]*)"/) || [])[1];
+  if (mf && al && num("totalSeconds") && num("firstSongSeconds")) {
+    const fps = 30, fr = (x) => Math.round(x * fps), fade = fr(C.fade);
+    const body = segs.slice(1, -1), k = body.findIndex((x) => x.kind === "chapter" && x.title === al);
+    if (k >= 0) {
+      const p1 = body.slice(0, k).filter((x) => x.kind === "photo").length, c1 = k - p1;
+      const n = body.filter((x) => x.kind === "photo").length, p2 = n - p1, c2 = body.length - k - p2;
+      const sumA = fr(num("firstSongSeconds")) - fr(C.intro) - c1 * fr(C.chapter) + (k + 1) * fade;
+      const sumB = fr(num("totalSeconds")) + (segs.length - 1) * fade - fr(C.intro) - fr(C.outro) - (c1 + c2) * fr(C.chapter) - sumA;
+      const spread = (t, c) => Array.from({ length: c }, (_, i) => Math.floor((t * (i + 1)) / c) - Math.floor((t * i) / c));
+      const pf = [...spread(sumA, p1), ...spread(sumB, p2)];
+      let i = 0;
+      for (const x of body) if (x.kind === "photo") x.dur = pf[i++] / fps;
+    }
+  }
+}
 
 // ---- unused-photo pool: every processed photo not in the story, minus blank print backs ----
 // Thumbnails are packed into sprite sheets (100 per sheet) so the page stays a handful of files.
