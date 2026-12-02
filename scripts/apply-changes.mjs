@@ -4,6 +4,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { rotatePhotos } from "./lib-rotate.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const STORY = path.join(ROOT, "src/story.json");
@@ -20,6 +21,12 @@ for (const s of story) {
   else { byNum.set(++n, s.photo); if (s.new) isNew.add(s.photo); }
 }
 
+// "Rotate these N photos (degrees clockwise):" lines: "#12 album/x.jpg 90" or "+album/x.jpg 90" (added photo)
+const turns = {};
+for (const m of text.matchAll(/^(?:#(\d+)\s+(\S+)|\+(\S+))\s+(90|180|270)\s*$/gm)) {
+  if (m[1] && byNum.get(+m[1]) !== m[2]) throw new Error(`#${m[1]} is ${byNum.get(+m[1])}, but the rotate list says ${m[2]}`);
+  turns[m[2] || m[3]] = +m[4];
+}
 const removed = new Set();
 for (const m of text.matchAll(/^#(\d+)\s+(\S+)\s*$/gm)) {
   const k = +m[1];
@@ -65,5 +72,9 @@ if (missing.length) throw new Error(`Not placed and not removed: ${missing.join(
 
 const out = order.flatMap((c) => [{ chapter: c.title, sub: subs.get(c.title) }, ...c.ids.map((i) => (typeof i === "string" ? { photo: i, new: true } : isNew.has(byNum.get(i)) ? { photo: byNum.get(i), new: true } : { photo: byNum.get(i) }))]);
 fs.writeFileSync(STORY, JSON.stringify(out, null, 1) + "\n");
+const kept = new Set(out.filter((x) => x.photo).map((x) => x.photo));
+for (const k of Object.keys(turns)) if (!kept.has(k)) delete turns[k]; // rotating a photo that was removed: nothing to do
+const rotated = await rotatePhotos(turns);
+if (rotated.length) console.log(`Rotated ${rotated.length}: ${rotated.join(", ")}`);
 console.log(`Removed ${removed.size}, added ${addedPaths.length}; now ${placed.length + addedPaths.length} photos in ${order.length} chapters:`);
 for (const c of order) console.log(`  ${c.title}: ${c.ids.length}`);

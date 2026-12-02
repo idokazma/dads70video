@@ -1,11 +1,12 @@
 // Applies the storyboard artifact's saved edits (db doc storyboard/edits, saved to a JSON file)
 // to src/story.json: removals, reordering, and photos added from the unused pool.
 //   node scripts/apply-artifact-edits.mjs edits.json
-// The doc holds {removed:[paths], order:[keys]|null, moved:[keys]}; order keys are
+// The doc holds {removed:[paths], order:[keys]|null, moved:[keys], rot:{path:degrees}}; order keys are
 // "intro", "outro", "ch:<chapter>" or a photo path.
 
 import fs from "node:fs";
 import path from "node:path";
+import { rotatePhotos } from "./lib-rotate.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const STORY = path.join(ROOT, "src/story.json");
@@ -35,5 +36,8 @@ for (const k of keys) {
   else out.push(isNew.has(k) ? { photo: k, new: true } : { photo: k });
 }
 fs.writeFileSync(STORY, JSON.stringify(out, null, 1) + "\n");
+const kept = new Set(out.filter((x) => x.photo).map((x) => x.photo));
+const turns = Object.fromEntries(Object.entries(doc.rot ?? {}).filter(([k]) => kept.has(k)));
+const rotated = await rotatePhotos(turns);
 const n = out.filter((s) => s.photo).length;
-console.log(`Applied: ${removed.size} removed, ${added} added, order ${doc.order ? "updated" : "unchanged"}; now ${n} photos.`);
+console.log(`Applied: ${removed.size} removed, ${added} added, ${rotated.length} rotated, order ${doc.order ? "updated" : "unchanged"}; now ${n} photos.`);

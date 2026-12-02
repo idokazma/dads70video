@@ -159,8 +159,16 @@ h2{font-family:var(--display);font-weight:400;font-size:24px;margin:40px 0 4px}
 .ghost-drop{opacity:.3;outline:2px dashed var(--gold)}
 .chosen{box-shadow:0 10px 30px rgba(0,0,0,.6)}
 .seg.active{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
-.thumb{aspect-ratio:16/9;max-width:100%;background:#000 center/cover no-repeat;position:relative}
-.thumb.contain{background-size:contain;background-color:var(--panel-2)}
+.thumb{aspect-ratio:16/9;max-width:100%;background:#000;position:relative;overflow:hidden}
+.thumb.contain{background-color:var(--panel-2)}
+/* the picture itself sits on an inner layer so it can be turned for the rotate preview */
+.rimg{position:absolute;inset:0;background-position:center;background-repeat:no-repeat;background-size:cover}
+.thumb.contain .rimg{background-size:contain}
+.rimg.r90{inset:auto;left:50%;top:50%;width:56.25%;height:177.78%}
+.rot{position:absolute;top:6px;right:42px;width:30px;height:30px;border-radius:50%;border:0;padding:0;background:var(--shade);color:#fff;font-size:17px;line-height:30px;cursor:pointer}
+.rot:hover{background:#3b82c4}
+.seg.rotated .rot{background:#3b82c4}
+.seg.removed .rot{display:none}
 .num{position:absolute;top:6px;left:6px;background:var(--shade);color:var(--gold);font-weight:600;font-size:12px;padding:2px 7px;border-radius:4px;font-variant-numeric:tabular-nums}
 .seg.moved .num{background:var(--gold);color:var(--on-gold)}
 .newb{position:absolute;bottom:6px;left:6px;background:var(--new);color:#fff;font-weight:700;font-size:10px;letter-spacing:.08em;padding:2px 6px;border-radius:4px}
@@ -222,7 +230,7 @@ const bodyHtml = `<header class="wrap">
 </div>
 <div class="now" id="now"></div>
 <h2>Storyboard</h2>
-<p class="legend"><b>Drag</b> photos or chapter cards to reorder. <b>✕</b> takes a photo out (Restore puts it back). <b>Click</b> a tile to preview it. Photos keep their number; moved ones turn gold, and <span style="color:var(--new);font-weight:700">NEW</span> marks photos added from the latest album download.</p>
+<p class="legend"><b>Drag</b> photos or chapter cards to reorder. <b>✕</b> takes a photo out (Restore puts it back). <b>↻</b> turns a photo 90° clockwise (click again to keep turning). <b>Click</b> a tile to preview it. Photos keep their number; moved ones turn gold, and <span style="color:var(--new);font-weight:700">NEW</span> marks photos added from the latest album download.</p>
 <div class="board" id="board"></div>
 <section aria-labelledby="poolh">
 <div class="pool-intro"><h2 id="poolh">Unused photos</h2><span class="legend" id="poolCount" style="margin:0"></span></div>
@@ -249,7 +257,7 @@ const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const MOVES=[[1,-1,0,1.12,1,-1],[1.12,1,1,1,-1,0],[1.02,0,1,1.14,0,-1],[1.14,-1,-1,1.02,1,1]];
 const $=id=>document.getElementById(id);
 const player=$("player"),board=$("board");
-let removed=new Set(),moved=new Set(),LIVE=[],TOTAL=0,t=0,playing=false,last=0,active=-1;
+let removed=new Set(),moved=new Set(),rot={},LIVE=[],TOTAL=0,t=0,playing=false,last=0,active=-1;
 
 // ---- unused-photo pool (sprite-sheet thumbnails) ----
 const POOL=DATA.pool||[],SHEETS=DATA.sheets||[],COLS=10;
@@ -262,27 +270,37 @@ const byKey=new Map();
 function makeSeg(s){const L=document.createElement("div");L.className="layer";
  const fill=s.kind==="photo"&&!s.pool&&s.w/s.h>16/9*0.85,u="url('"+s.img+"')",sp=s.pool?sprite(poolBy.get(s.key)):"";
  if(s.pool)L.innerHTML='<div class="bgblur" style="'+sp+'"></div><div class="kb"><div class="sqi" style="'+sp+'"></div></div><div class="vig"></div>';
- else if(s.kind==="photo")L.innerHTML=(fill?"":'<div class="bgblur" style="background-image:'+u+'"></div>')+'<div class="kb" style="background-image:'+u+';background-size:'+(fill?"cover":"contain")+'"></div><div class="vig"></div>'+(s.caption?'<div class="cap">'+esc(s.caption)+'</div>':"");
+ else if(s.kind==="photo"){s.fill=fill;L.innerHTML='<div class="bgblur" style="background-image:'+u+'"></div><div class="kb"><div class="rimg" style="background-image:'+u+';background-size:'+(fill?"cover":"contain")+'"></div></div><div class="vig"></div>'+(s.caption?'<div class="cap">'+esc(s.caption)+'</div>':"");}
  else L.innerHTML='<div class="tcard '+(s.kind==="chapter"?"ch":"")+'">'+(s.big?'<div class="big">'+esc(s.big)+'</div>':"")+'<div class="t">'+esc(s.title)+'</div><div class="s">'+esc(s.sub)+'</div></div>';
  s.el=L;player.appendChild(L);
  const B=document.createElement("div");B.tabIndex=0;
  if(s.pool){B.className="seg";
-  B.innerHTML='<div class="thumb contain"><div class="sqi" style="'+sp+'"></div><span class="num">+</span><span class="addb">ADDED</span><button class="x" aria-label="Send back to unused photos">✕</button></div><div class="meta"><span class="st"></span><span>'+esc(s.file)+'</span></div>';
-  B.querySelector(".x").onclick=e=>{e.stopPropagation();unadd(s)};}
+  B.innerHTML='<div class="thumb contain"><div class="sqi" style="'+sp+'"></div><span class="num">+</span><span class="addb">ADDED</span><button class="rot" aria-label="Rotate clockwise" title="Rotate 90° clockwise">↻</button><button class="x" aria-label="Send back to unused photos">✕</button></div><div class="meta"><span class="st"></span><span>'+esc(s.file)+'</span></div>';
+  B.querySelector(".x").onclick=e=>{e.stopPropagation();unadd(s)};B.querySelector(".rot").onclick=e=>{e.stopPropagation();turn(s)};}
  else if(s.kind==="photo"){B.className="seg";
-  B.innerHTML='<div class="thumb '+(fill?"":"contain")+'" style="background-image:'+u+'"><span class="num">#'+s.n+'</span>'+(s.isNew?'<span class="newb">NEW</span>':'')+'<button class="x" aria-label="Remove photo '+s.n+'">✕</button></div><div class="meta"><span class="st"></span><span>'+esc(s.caption||(s.w>s.h?"landscape":"portrait"))+'</span></div>';
-  B.querySelector(".x").onclick=e=>{e.stopPropagation();toggleRemove(s)};}
+  B.innerHTML='<div class="thumb '+(fill?"":"contain")+'"><div class="rimg" style="background-image:'+u+'"></div><span class="num">#'+s.n+'</span>'+(s.isNew?'<span class="newb">NEW</span>':'')+'<button class="rot" aria-label="Rotate photo '+s.n+' clockwise" title="Rotate 90° clockwise">↻</button><button class="x" aria-label="Remove photo '+s.n+'">✕</button></div><div class="meta"><span class="st"></span><span>'+esc(s.caption||(s.w>s.h?"landscape":"portrait"))+'</span></div>';
+  B.querySelector(".x").onclick=e=>{e.stopPropagation();toggleRemove(s)};B.querySelector(".rot").onclick=e=>{e.stopPropagation();turn(s)};}
  else{B.className="seg card "+(s.kind==="chapter"?"ch":"fixed");B.innerHTML=(s.big?'<div class="cbig">'+esc(s.big)+'</div>':"")+'<div><div class="ct">'+esc(s.title)+'</div><div class="cs">'+esc(s.sub)+'</div></div><div class="ctime"><span class="st"></span> · '+s.dur+'s</div>';}
  B.onclick=()=>{if(s.removed)return;show(s);player.scrollIntoView({behavior:"smooth",block:"center"})};
  B.onkeydown=e=>{if(e.key==="Enter"&&e.target===B)B.click()};
- B.dataset.key=s.key;s.tile=B;board.appendChild(B);byKey.set(s.key,s);return s;}
+ B.dataset.key=s.key;s.tile=B;board.appendChild(B);byKey.set(s.key,s);if(s.kind==="photo")applyRot(s);return s;}
+// ---- rotate preview: turns the picture layer in the tile and the player; Claude applies it to the real photo ----
+function applyRot(s){const d=rot[s.key]||0;
+ [s.el,s.tile].forEach(root=>root.querySelectorAll(".rimg,.sqi").forEach(e=>{
+  if(s.pool){e.style.transform="translateX(-50%) rotate("+d+"deg)";return}
+  e.classList.toggle("r90",d%180!==0);e.style.transform=d?(d%180?"translate(-50%,-50%) ":"")+"rotate("+d+"deg)":"";
+  if(e.closest(".kb"))e.style.backgroundSize=d?"contain":(s.fill?"cover":"contain");}));
+ const bb=s.el.querySelector(".bgblur");if(bb){bb.style.display=!s.pool&&s.fill&&!d?"none":"";bb.style.transform=d?"rotate("+d+"deg) scale(1.9)":""}
+ s.tile.classList.toggle("rotated",!!d);const r=s.tile.querySelector(".rot");if(r)r.title=d?"Rotated "+d+"° · click to turn again":"Rotate 90° clockwise";}
+function turn(s){const d=((rot[s.key]||0)+90)%360;if(d)rot[s.key]=d;else delete rot[s.key];applyRot(s);layout();persist();
+ toast(d?"Rotated "+d+"° clockwise":"Back to original")}
 function dropSeg(s){s.tile.remove();s.el.remove();byKey.delete(s.key)}
 SEGS.forEach(makeSeg);
 const orderChanged=()=>SEGS.length!==ORIG.length||SEGS.some((s,i)=>s!==ORIG[i]);
 
 // ---- edit state: {removed:[paths], order:[keys]|null, moved:[keys]}; order may include pool photos ----
 const LS="dad70-edits-v2";
-const snapshot=()=>({removed:[...removed].sort(),order:orderChanged()?SEGS.map(s=>s.key):null,moved:[...moved].sort()});
+const snapshot=()=>({removed:[...removed].sort(),order:orderChanged()?SEGS.map(s=>s.key):null,moved:[...moved].sort(),rot:Object.fromEntries(Object.keys(rot).sort().map(k=>[k,rot[k]]))});
 function applyState(st){st=st||{};
  removed=new Set((st.removed||[]).filter(k=>byKey.has(k)&&!byKey.get(k).pool));
  // Tolerant merge: a saved order made against an older storyboard keeps every edit it still can.
@@ -296,6 +314,8 @@ function applyState(st){st=st||{};
  SEGS=keys?keys.map(k=>byKey.get(k)||makeSeg(poolSeg(poolBy.get(k)))):ORIG.slice();
  const keep=new Set(SEGS);[...byKey.values()].forEach(s=>{if(s.pool&&!keep.has(s))dropSeg(s)});
  moved=new Set((st.moved||[]).filter(k=>byKey.has(k)));
+ rot={};Object.entries(st.rot||{}).forEach(([k,d])=>{if(byKey.has(k)&&[90,180,270].includes(d))rot[k]=d});
+ [...byKey.values()].forEach(s=>{if(s.kind==="photo")applyRot(s)});
  SEGS.forEach(s=>board.appendChild(s.tile));syncPool();layout();active=-1;render();}
 
 // ---- pool UI: groups, filter chips, selection, add ----
@@ -338,7 +358,7 @@ $("sadd").onclick=()=>{const ch=$("chap").value;if(!ch)return;picked="";const it
  items.forEach(p=>ptiles.get(p.key).setAttribute("aria-pressed","false"));sel.clear();
  SEGS.forEach(s=>board.appendChild(s.tile));syncPool();layout();active=-1;render();persist();
  toast("Added "+items.length+" photo"+(items.length>1?"s":"")+" to "+byKey.get(ch).title)};
-function unadd(s){SEGS=SEGS.filter(x=>x!==s);moved.delete(s.key);dropSeg(s);syncPool();layout();active=-1;render();persist();toast("Sent back to unused photos")}
+function unadd(s){SEGS=SEGS.filter(x=>x!==s);moved.delete(s.key);delete rot[s.key];dropSeg(s);syncPool();layout();active=-1;render();persist();toast("Sent back to unused photos")}
 try{applyState(JSON.parse(localStorage.getItem(LS)))}catch(e){}
 let dbDoc=null,writing=false,again=false,timer=0;
 function setSync(kind){const el=$("sync");
@@ -349,6 +369,8 @@ async function flush(){try{localStorage.setItem(LS,JSON.stringify(snapshot()))}c
  try{await dbDoc.set(Object.assign(snapshot(),{updatedAt:new Date().toISOString()}));setSync("ok")}catch(e){setSync("error")}
  writing=false;if(again){again=false;flush()}}
 function persist(){clearTimeout(timer);timer=setTimeout(flush,500)}
+// save right away if the page is closed or reloaded within the half-second debounce
+addEventListener("pagehide",()=>{if(timer){clearTimeout(timer);timer=0;flush()}});
 (async()=>{const db=window.claude&&window.claude.use?await window.claude.use("db").catch(()=>null):null;
  if(!db){setSync("local");return}
  let doc;try{doc=db.doc("storyboard/edits")}catch(e){setSync("local");return}
@@ -357,9 +379,9 @@ function persist(){clearTimeout(timer);timer=setTimeout(flush,500)}
   if(!snap.metadata.fromCache)clearTimeout(slow);
   dbDoc=doc;
   if(snap.exists){const d=snap.data(),mine=snapshot();
-   if(JSON.stringify({removed:d.removed||[],order:d.order||null,moved:d.moved||[]})!==JSON.stringify(mine))applyState(d);
+   if(JSON.stringify({removed:d.removed||[],order:d.order||null,moved:d.moved||[],rot:d.rot||{}})!==JSON.stringify(mine))applyState(d);
    setSync("ok");}
-  else if(!snap.metadata.fromCache){const mine=snapshot();if(mine.removed.length||mine.order)flush();else setSync("ok")}
+  else if(!snap.metadata.fromCache){const mine=snapshot();if(mine.removed.length||mine.order||Object.keys(mine.rot).length)flush();else setSync("ok")}
  },()=>{clearTimeout(slow);dbDoc=null;setSync("error")});})();
 
 // ---- drag to reorder ----
@@ -377,8 +399,8 @@ function layout(){let acc=0;LIVE=[];
   s.start=acc;acc+=s.dur-FADE;LIVE.push(s);s.tile.querySelector(".st").textContent=fmt(s.start);});
  TOTAL=acc+FADE;$("seek").max=TOTAL;if(t>TOTAL)t=TOTAL;
  const n=LIVE.filter(s=>s.kind==="photo").length;$("stN").textContent=n+" photos";$("stLen").textContent=fmt(TOTAL)+" long";
- const r=SEGS.filter(s=>s.removed).length,a=SEGS.filter(s=>s.pool).length,oc=orderChanged();$("edits").hidden=!(r||oc);
- $("emsg").innerHTML=(a?"<b>"+a+"</b> added · ":"")+(r?"<b>"+r+"</b> removed · ":"")+(oc&&!a?"<b>order changed</b> · ":"")+"now <b>"+n+"</b> photos, <b>"+fmt(TOTAL)+"</b>";}
+ const r=SEGS.filter(s=>s.removed).length,a=SEGS.filter(s=>s.pool).length,oc=orderChanged(),rt=Object.keys(rot).length;$("edits").hidden=!(r||oc||rt);
+ $("emsg").innerHTML=(rt?"<b>"+rt+"</b> rotated · ":"")+(a?"<b>"+a+"</b> added · ":"")+(r?"<b>"+r+"</b> removed · ":"")+(oc&&!a?"<b>order changed</b> · ":"")+"now <b>"+n+"</b> photos, <b>"+fmt(TOTAL)+"</b>";}
 function toggleRemove(s){removed.has(s.key)?removed.delete(s.key):removed.add(s.key);layout();active=-1;render();persist();}
 
 // ---- player ----
@@ -408,8 +430,10 @@ let armed=0;
 $("reset").onclick=()=>{const b=$("reset");
  if(!armed){b.textContent="Tap again to undo all";b.classList.add("warn");armed=setTimeout(()=>{armed=0;b.textContent="Undo all edits";b.classList.remove("warn")},3000);return}
  clearTimeout(armed);armed=0;b.textContent="Undo all edits";b.classList.remove("warn");
- removed.clear();moved.clear();applyState(null);persist();toast("All edits undone");};
+ removed.clear();moved.clear();rot={};applyState(null);persist();toast("All edits undone");};
 function listText(){const r=SEGS.filter(s=>s.removed),L=[];
+ const rs=SEGS.filter(s=>rot[s.key]&&!s.removed);
+ if(rs.length)L.push("Rotate these "+rs.length+" photos (degrees clockwise):\n"+rs.map(s=>(s.pool?"+"+s.key:"#"+s.n+" "+s.orig)+" "+rot[s.key]).join("\n"));
  if(r.length)L.push("Remove these "+r.length+" photos:\n"+r.map(s=>"#"+s.n+" "+s.orig).join("\n"));
  if(orderChanged()){const lines=[];let cur=null;
   SEGS.forEach(s=>{if(s.kind==="chapter"){cur={t:s.title,n:[]};lines.push(cur)}else if(s.kind==="photo"&&!s.removed){if(!cur){cur={t:"(before first chapter)",n:[]};lines.push(cur)}cur.n.push(s.pool?"+"+s.key:s.n)}});
