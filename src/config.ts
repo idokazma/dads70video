@@ -15,9 +15,18 @@ export const config = {
   secondsPerPhoto: 3.5,
   transitionSeconds: 0.8,
 
-  // Drop an mp3 at public/music.mp3 and set this to "music.mp3".
-  music: null as string | null,
-  musicVolume: 0.8,
+  // Soundtrack: the four songs trimmed and joined (built from music/*.m4a; see README).
+  music: "soundtrack.mp3" as string | null,
+  musicVolume: 0.9,
+  // When set, photo timing is fitted to the music instead of using secondsPerPhoto:
+  // everything before `alignChapter` fills the first song exactly (so the second song
+  // starts as that chapter card appears), and the rest fills the remaining songs, ending
+  // with the music. Recomputed automatically from the photo list.
+  musicFit: {
+    totalSeconds: 837.6, // whole soundtrack
+    firstSongSeconds: 143.84, // Time in a Bottle (trimmed)
+    alignChapter: "Starting a family", // Sir Duke starts here
+  } as { totalSeconds: number; firstSongSeconds: number; alignChapter: string } | null,
 
   accent: "#f2c46d", // warm gold
   background: "#14110d",

@@ -9,7 +9,8 @@
     "preview-still": "remotion still Birthday out/still.png --frame=200",
     "download": "node scripts/download-album.mjs",
     "storyboard": "node scripts/storyboard.mjs",
-    "apply": "node scripts/apply-changes.mjs"
+    "apply": "node scripts/apply-changes.mjs",
+    "soundtrack": "bash scripts/build-soundtrack.sh"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.547",

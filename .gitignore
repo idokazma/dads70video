@@ -4,3 +4,4 @@ out/
 # family photos: kept out of git (re-download with `npm run download -- <album link>`)
 photos-original/
 public/photos/
+public/soundtrack.mp3
