@@ -50,6 +50,9 @@ if (!images.length) {
 }
 
 const existing = await loadExisting();
+// Manual fixes for photos shot sideways (degrees clockwise), keyed by original path.
+// Applied when a photo is encoded; photos already processed were rotated in place when added here.
+const ROTATIONS = JSON.parse(await fs.readFile(path.join(ROOT, "src", "rotations.json"), "utf8").catch(() => "{}"));
 const entries = [];
 for (const f of images) {
   const rel = path.relative(IN_DIR, f);
@@ -94,8 +97,9 @@ for (const e of entries) {
       // sharp's prebuilt binaries can read HEIC headers but not decode HEVC pixels
       input = Buffer.from(await heicConvert({ buffer: await fs.readFile(e.file), format: "JPEG", quality: 0.95 }));
     }
+    if (ROTATIONS[e.rel]) input = await sharp(input).rotate().toBuffer(); // EXIF first, then the manual turn below
     const info = await sharp(input)
-      .rotate() // apply EXIF orientation
+      .rotate(ROTATIONS[e.rel] || undefined) // EXIF orientation, or the manual rotation
       .resize({ width: LONG_EDGE, height: LONG_EDGE, fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 88, mozjpeg: true })
       .toFile(path.join(OUT_DIR, name));
