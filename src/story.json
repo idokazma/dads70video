@@ -256,10 +256,6 @@
   "photo": "album/2026-11-26-19-39-08_J4lyLiEAS4.heic"
  },
  {
-  "photo": "album/2026-11-26-19-35-46_7sXKb_ml5t.heic",
-  "new": true
- },
- {
   "photo": "album/2026-11-26-19-34-56_7SxXEJHDD2.heic",
   "new": true
  },
@@ -274,6 +270,9 @@
   "photo": "album/2026-11-26-19-34-45_OG6cSjGHmT.heic"
  },
  {
+  "photo": "album/2026-11-26-19-33-43_wnsHOCkM5U.heic"
+ },
+ {
   "photo": "album/2026-11-26-19-44-55_VbRLzAUwAB.heic",
   "new": true
  },
@@ -285,10 +284,11 @@
   "photo": "album/2026-11-26-19-46-59_EFfu16mXdA.heic"
  },
  {
-  "photo": "album/2023-10-30-20-53-06_6cQgdLg-GA.jpg"
+  "photo": "album/2026-11-26-19-35-46_7sXKb_ml5t.heic",
+  "new": true
  },
  {
-  "photo": "album/2026-11-26-19-33-43_wnsHOCkM5U.heic"
+  "photo": "album/2023-10-30-20-53-06_6cQgdLg-GA.jpg"
  },
  {
   "photo": "album/2026-11-26-19-48-03_Ia3qAQ3Sez.heic"
@@ -810,6 +810,26 @@
   "photo": "album/2023-02-09-13-49-45_wECv8br3YN.jpg"
  },
  {
+  "photo": "album/2024-10-01-08-30-43_5cclIni3Rf.jpg",
+  "new": true
+ },
+ {
+  "photo": "album/2025-05-30-08-45-39_oDSURObYQv.jpg",
+  "new": true
+ },
+ {
+  "photo": "album/2025-07-10-13-01-14_J8wv_vfnik.jpg",
+  "new": true
+ },
+ {
+  "photo": "album/2025-12-18-13-18-55_q1Jdn5H-rl.jpg",
+  "new": true
+ },
+ {
+  "photo": "album/2025-12-21-13-31-48_6j8CcauoMv.jpg",
+  "new": true
+ },
+ {
   "photo": "album/2023-03-24-12-36-25_bWyhEqxrOu.jpg"
  },
  {
@@ -954,9 +974,6 @@
   "photo": "album/2026-01-31-09-18-50_YL_fDxl39L.jpg"
  },
  {
-  "photo": "album/2026-04-04-08-18-23_2sGYilYt6h.jpg"
- },
- {
   "photo": "album/2026-05-15-13-04-22_UX8LR3jE4L.jpg"
  },
  {
@@ -1055,26 +1072,6 @@
  },
  {
   "photo": "album/2026-11-27-15-43-04_7oqcbSCQYu.heic",
-  "new": true
- },
- {
-  "photo": "album/2024-10-01-08-30-43_5cclIni3Rf.jpg",
-  "new": true
- },
- {
-  "photo": "album/2025-05-30-08-45-39_oDSURObYQv.jpg",
-  "new": true
- },
- {
-  "photo": "album/2025-07-10-13-01-14_J8wv_vfnik.jpg",
-  "new": true
- },
- {
-  "photo": "album/2025-12-18-13-18-55_q1Jdn5H-rl.jpg",
-  "new": true
- },
- {
-  "photo": "album/2025-12-21-13-31-48_6j8CcauoMv.jpg",
   "new": true
  }
 ]
