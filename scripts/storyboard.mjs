@@ -10,6 +10,7 @@ import path from "node:path";
 import sharp from "sharp";
 
 const ARTIFACT = process.argv.includes("--artifact");
+const NOPOOL = process.argv.includes("--no-pool"); // leave out the unused-photos section
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const OUT = path.join(ROOT, "out", ARTIFACT ? "artifact" : "");
 const photos = JSON.parse(await fs.readFile(path.join(ROOT, "src/photos.json"), "utf8"));
@@ -68,7 +69,7 @@ const groupOf = (p) => {
 };
 const groupRank = (g) => (g.startsWith("Old album") ? "0" : g.startsWith("Undated") ? "1" : "2" + g);
 const poolSrc = [];
-for (const p of photos) {
+for (const p of NOPOOL ? [] : photos) {
   if (used.has(p.original)) continue;
   const st = await sharp(path.join(ROOT, "public", p.src)).resize(64, 64, { fit: "inside" }).stats();
   const mean = st.channels.slice(0, 3).reduce((a, c) => a + c.mean, 0) / 3;
@@ -232,7 +233,7 @@ const bodyHtml = `<header class="wrap">
 <h2>Storyboard</h2>
 <p class="legend"><b>Drag</b> photos or chapter cards to reorder. <b>✕</b> takes a photo out (Restore puts it back). <b>↻</b> turns a photo 90° clockwise (click again to keep turning). <b>Click</b> a tile to preview it. Photos keep their number; moved ones turn gold, and <span style="color:var(--new);font-weight:700">NEW</span> marks photos added from the latest album download.</p>
 <div class="board" id="board"></div>
-<section aria-labelledby="poolh">
+<section aria-labelledby="poolh" id="poolSection">
 <div class="pool-intro"><h2 id="poolh">Unused photos</h2><span class="legend" id="poolCount" style="margin:0"></span></div>
 <p class="legend">Everything in the album that isn't in the video yet (blank backs of prints left out). <b>Tap</b> photos to select them, choose a chapter, and <b>Add</b>. Each lands in date order within that chapter, or at its end if undated; drag it anywhere afterwards. Added photos show an <span style="color:#5aa3e0;font-weight:700">ADDED</span> badge, and ✕ sends one back here.</p>
 <div class="chips" id="chips" role="group" aria-label="Show group"></div>
@@ -328,7 +329,8 @@ groups.forEach(g=>{const sec=document.createElement("div");sec.className="pgroup
   b.onclick=()=>{sel.has(p.key)?sel.delete(p.key):sel.add(p.key);b.setAttribute("aria-pressed",sel.has(p.key));updateSel()};
   ptiles.set(p.key,b);grid.appendChild(b)});
  g.sec=sec;poolEl.appendChild(sec)});
-if(!POOL.length)poolEl.innerHTML='<p class="empty">Every photo in the album is already in the video.</p>';
+if(DATA.noPool)$("poolSection").hidden=true;
+else if(!POOL.length)poolEl.innerHTML='<p class="empty">Every photo in the album is already in the video.</p>';
 ["All"].concat(groups.map(g=>g.name)).forEach(name=>{const c=document.createElement("button");c.className="chip";c.type="button";
  c.textContent=name;c.setAttribute("aria-pressed",name===filt);c.onclick=()=>{filt=name;
   [...chipsEl.children].forEach(x=>x.setAttribute("aria-pressed",x===c));groups.forEach(g=>g.sec.hidden=!(filt==="All"||filt===g.name))};
@@ -445,7 +447,7 @@ document.addEventListener("keydown",e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target
 syncPool();layout();render();
 `;
 
-const data = { fade: C.fade, photo: C.photo, segs, pool, sheets };
+const data = { fade: C.fade, photo: C.photo, segs, pool, sheets, noPool: NOPOOL };
 await fs.mkdir(OUT, { recursive: true });
 if (ARTIFACT) {
   await fs.writeFile(path.join(OUT, "segs.json"), JSON.stringify(data));
