@@ -285,9 +285,15 @@ const LS="dad70-edits-v2";
 const snapshot=()=>({removed:[...removed].sort(),order:orderChanged()?SEGS.map(s=>s.key):null,moved:[...moved].sort()});
 function applyState(st){st=st||{};
  removed=new Set((st.removed||[]).filter(k=>byKey.has(k)&&!byKey.get(k).pool));
- const o=st.order,os=new Set(Array.isArray(o)?o:[]);
- const ok=Array.isArray(o)&&ORIG.every(s=>os.has(s.key))&&o.every(k=>byKey.has(k)||poolBy.has(k));
- SEGS=ok?o.map(k=>byKey.get(k)||makeSeg(poolSeg(poolBy.get(k)))):ORIG.slice();
+ // Tolerant merge: a saved order made against an older storyboard keeps every edit it still can.
+ // Unknown keys (e.g. a chapter card that no longer exists) are dropped; items it lacks are
+ // slotted back in after their original neighbour, so added photos are never thrown away.
+ let keys=null;
+ if(Array.isArray(st.order)){keys=st.order.filter((k,i,a)=>(byKey.has(k)||poolBy.has(k))&&a.indexOf(k)===i);
+  const have=new Set(keys);
+  ORIG.forEach((s,i)=>{if(have.has(s.key))return;const at=i?keys.indexOf(ORIG[i-1].key)+1:0;keys.splice(at,0,s.key);have.add(s.key)});
+  keys=["intro"].concat(keys.filter(k=>k!=="intro"&&k!=="outro"),["outro"]);}
+ SEGS=keys?keys.map(k=>byKey.get(k)||makeSeg(poolSeg(poolBy.get(k)))):ORIG.slice();
  const keep=new Set(SEGS);[...byKey.values()].forEach(s=>{if(s.pool&&!keep.has(s))dropSeg(s)});
  moved=new Set((st.moved||[]).filter(k=>byKey.has(k)));
  SEGS.forEach(s=>board.appendChild(s.tile));syncPool();layout();active=-1;render();}
