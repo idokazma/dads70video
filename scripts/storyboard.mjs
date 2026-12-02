@@ -143,6 +143,7 @@ main.wrap{padding-block:16px}
 button{background:var(--gold);color:var(--on-gold);border:0;border-radius:999px;padding:9px 18px;font:600 14px var(--body);cursor:pointer}
 button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
 button.warn{background:var(--danger);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,.seg:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 input[type=range]{flex:1 1 160px;accent-color:var(--gold);min-width:0}
 .time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
@@ -311,15 +312,19 @@ function syncPool(){let left=0;groups.forEach(g=>{let k=0;g.items.forEach(p=>{co
  $("poolCount").textContent=left+" not in the video";updateSel()}
 function suggest(p){if(p.g.indexOf("Old album")===0)return "ch:Starting a family";if(!p.dated)return null;
  return p.sk<"2017"?"ch:Family":p.sk<"2025"?"ch:Saba":"ch:Seventy"}
-let lastCh=null;
-function updateSel(){const n=sel.size;$("selbar").hidden=!n;if(!n)return;
+// Preselect a chapter only when every selected photo points to the same one; otherwise the
+// viewer must choose (undated photos used to inherit the last chapter silently).
+let picked="";
+function updateSel(){const n=sel.size;$("selbar").hidden=!n;if(!n){picked="";return}
  $("smsg").innerHTML="<b>"+n+"</b> photo"+(n>1?"s":"")+" selected";
- const chs=SEGS.filter(s=>s.kind==="chapter"),cur=$("chap").value;
- $("chap").innerHTML=chs.map(s=>'<option value="'+esc(s.key)+'">'+esc(s.title)+'</option>').join("");
- const first=poolBy.get([...sel][0]),want=suggest(first)||cur||lastCh;
- if(chs.some(s=>s.key===want))$("chap").value=want;}
+ const chs=SEGS.filter(s=>s.kind==="chapter");
+ const sug=[...new Set([...sel].map(k=>suggest(poolBy.get(k))))];
+ const want=picked||(sug.length===1&&sug[0]?sug[0]:"");
+ $("chap").innerHTML='<option value="">Choose a chapter…</option>'+chs.map(s=>'<option value="'+esc(s.key)+'">'+esc(s.title)+'</option>').join("");
+ $("chap").value=chs.some(s=>s.key===want)?want:"";$("sadd").disabled=!$("chap").value;}
+$("chap").onchange=()=>{picked=$("chap").value;$("sadd").disabled=!picked};
 $("sclear").onclick=()=>{sel.forEach(k=>ptiles.get(k).setAttribute("aria-pressed","false"));sel.clear();updateSel()};
-$("sadd").onclick=()=>{const ch=$("chap").value;lastCh=ch;const items=[...sel].map(k=>poolBy.get(k)).sort((a,b)=>a.sk.localeCompare(b.sk));
+$("sadd").onclick=()=>{const ch=$("chap").value;if(!ch)return;picked="";const items=[...sel].map(k=>poolBy.get(k)).sort((a,b)=>a.sk.localeCompare(b.sk));
  items.forEach(p=>{if(byKey.has(p.key))return;const s=makeSeg(poolSeg(p));
   const ci=SEGS.findIndex(x=>x.key===ch);let end=ci+1;while(end<SEGS.length&&SEGS[end].kind==="photo")end++;
   let pos=end;if(s.sk)for(let i=ci+1;i<end;i++){if(SEGS[i].sk&&SEGS[i].sk>s.sk){pos=i;break}}
