@@ -23,9 +23,9 @@ export const config = {
   // starts as that chapter card appears), and the rest fills the remaining songs, ending
   // with the music. Recomputed automatically from the photo list.
   musicFit: {
-    totalSeconds: 837.6, // whole soundtrack
-    firstSongSeconds: 143.84, // Time in a Bottle (trimmed)
-    alignChapter: "Making his way", // Sir Duke starts here
+    totalSeconds: 882.06, // whole soundtrack
+    firstSongSeconds: 188.27, // I Got a Name (trimmed)
+    alignChapter: "Starting a family", // Sir Duke starts here
   } as { totalSeconds: number; firstSongSeconds: number; alignChapter: string } | null,
 
   accent: "#f2c46d", // warm gold
